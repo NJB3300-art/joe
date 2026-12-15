@@ -1,0 +1,21 @@
+[submodule "gow3_pc/gpu/third_party/fsr-vulkan"]
+	path = gow3_pc/gpu/third_party/fsr-vulkan
+	url = https://github.com/FireBurn/FSR-Vulkan.git
+[submodule "gow3_pc/gpu/third_party/imgui"]
+	path = gow3_pc/gpu/third_party/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "gow3_pc/third_party/LibAtrac9"]
+	path = gow3_pc/third_party/LibAtrac9
+	url = https://github.com/Thealexbarney/LibAtrac9.git
+[submodule "gow3_pc/gpu/third_party/magic_enum"]
+	path = gow3_pc/gpu/third_party/magic_enum
+	url = https://github.com/Neargye/magic_enum.git
+[submodule "gow3_pc/gpu/third_party/miniz"]
+	path = gow3_pc/gpu/third_party/miniz
+	url = https://github.com/richgel999/miniz.git
+[submodule "gow3_pc/gpu/third_party/xbyak"]
+	path = gow3_pc/gpu/third_party/xbyak
+	url = https://github.com/herumi/xbyak.git
+[submodule "gow3_pc/third_party/RecompAchievements"]
+	path = gow3_pc/third_party/RecompAchievements
+	url = https://github.com/elripalda/RecompAchievements.git
