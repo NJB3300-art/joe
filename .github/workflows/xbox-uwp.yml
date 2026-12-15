@@ -42,12 +42,15 @@ jobs:
         cmake --version
         ninja --version
 
+    # The runner's newest Visual Studio STL asks for a newer clang-cl than the runner's LLVM; its
+    # documented switch accepts the older one.
     - name: Configure
       shell: cmd
       run: >
         cmake -S . -B build-uwp -G Ninja -DCMAKE_BUILD_TYPE=Release
         -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DSHADPS4_BUILD_UWP=ON
-        "-DCMAKE_C_FLAGS=/DWIN32 /D_WINDOWS -Wno-error=incompatible-pointer-types"
+        "-DCMAKE_C_FLAGS=/DWIN32 /D_WINDOWS -Wno-error=incompatible-pointer-types /D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
+        "-DCMAKE_CXX_FLAGS=/DWIN32 /D_WINDOWS /GR /EHsc /D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
 
     - name: Build the embedded fonts one at a time
       shell: cmd
