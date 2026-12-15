@@ -34,6 +34,7 @@
 #include "core/ipc/ipc.h"
 #include "emulator.h"
 #include "uwp/uwp_host.h"
+#include "uwp/uwp_status_screen.h"
 
 namespace fs = std::filesystem;
 using namespace winrt;
@@ -107,6 +108,7 @@ void RunEmulator() {
                         ToUtf8(Uwp::DataFolder() / "Games") +
                         ", or its path on the first line of " +
                         ToUtf8(Uwp::DataFolder() / "game.txt"));
+            Uwp::SetStatus(Uwp::AppStatus::NoGame);
             return;
         }
         Uwp::AppLog("Game: " + ToUtf8(*eboot));
@@ -117,11 +119,14 @@ void RunEmulator() {
         emulator->executableName = "shadps4.exe";
         emulator->Run(*eboot);
         Uwp::AppLog("Emulator returned");
+        Uwp::SetStatus(Uwp::AppStatus::Stopped);
     } catch (const winrt::hresult_error& e) {
         Uwp::AppLog(fmt::format("Emulator thread stopped: {:#010x} {}",
                                 static_cast<u32>(e.code()), winrt::to_string(e.message())));
+        Uwp::SetStatus(Uwp::AppStatus::Stopped);
     } catch (const std::exception& e) {
         Uwp::AppLog(std::string{"Emulator thread stopped: "} + e.what());
+        Uwp::SetStatus(Uwp::AppStatus::Stopped);
     }
 }
 
@@ -144,14 +149,27 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
 
     void Run() {
         Uwp::AppLog("---- shadPS4 UWP app started ----");
+
+        // The status screen (DirectX 12) shows how far the emulator got; without it the window
+        // stays empty and everything else works as before.
+        const auto window = CoreWindow::GetForCurrentThread();
+        Uwp::StatusScreen screen;
+        const bool screen_ready = screen.Init(window);
+
         std::thread{RunEmulator}.detach();
 
-        const auto dispatcher = CoreWindow::GetForCurrentThread().Dispatcher();
+        const auto dispatcher = window.Dispatcher();
         while (!closed) {
             dispatcher.ProcessEvents(CoreProcessEventsOption::ProcessAllIfPresent);
             Uwp::PollControllers();
-            std::this_thread::sleep_for(std::chrono::milliseconds(4));
+            if (screen_ready) {
+                screen.Draw();   // waits for the display's vsync
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            } else {
+                std::this_thread::sleep_for(std::chrono::milliseconds(4));
+            }
         }
+        screen.Shutdown();
         Uwp::AppLog("Window closed");
         Uwp::RequestExit();
     }

@@ -15,6 +15,10 @@
 #include "video_core/amdgpu/liverpool.h"
 #include "video_core/renderer_vulkan/vk_presenter.h"
 
+#ifdef SHADPS4_UWP
+#include "uwp/uwp_host.h"
+#endif
+
 extern std::unique_ptr<Vulkan::Presenter> presenter;
 extern std::unique_ptr<AmdGpu::Liverpool> liverpool;
 
@@ -246,6 +250,9 @@ void VideoOutDriver::Flip(const Request& req) {
         // Present the frame.
         presenter->Present(req.frame);
     }
+#ifdef SHADPS4_UWP
+    Uwp::OnGuestFlip();
+#endif
 
     // Update flip status.
     auto* port = req.port;

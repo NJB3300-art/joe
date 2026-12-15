@@ -33,4 +33,11 @@ void InitControllers();
 /// Reads the first Xbox controller and hands what changed to the guest's controller 0.
 void PollControllers();
 
+/// How far the emulator got, shown by the status screen (uwp_status_screen.h).
+enum class AppStatus { Starting, NoGame, Stopped };
+void SetStatus(AppStatus status);
+
+/// The guest finished a frame (called from the video out driver for every flip).
+void OnGuestFlip();
+
 } // namespace Uwp

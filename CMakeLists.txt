@@ -1440,12 +1440,14 @@ elseif (SHADPS4_BUILD_UWP)
         src/uwp/uwp_files.cpp
         src/uwp/uwp_host.cpp
         src/uwp/uwp_host.h
+        src/uwp/uwp_status_screen.cpp
+        src/uwp/uwp_status_screen.h
         src/core/libraries/audio/xaudio2_audio_out.cpp
     )
     # UWP apps use the store C++ runtime (vcruntime140_app.dll from the VCLibs framework package)
     # and the WindowsApp umbrella library, which comes before the desktop system libraries.
     # Whatever is still taken from a desktop DLL is found by tools/uwp-import-check.ps1.
-    target_link_libraries(shadps4 PRIVATE WindowsApp.lib xaudio2.lib)
+    target_link_libraries(shadps4 PRIVATE WindowsApp.lib xaudio2.lib d3d12.lib dxgi.lib)
 else()
     add_executable(shadps4
         ${AUDIO_CORE}
