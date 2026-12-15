@@ -1,0 +1,80 @@
+# SPDX-FileCopyrightText: 2026 shadPS4 Emulator Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# Builds the Xbox Dev Mode app (XBOX_PORT.md) on a GitHub Windows runner and uploads the signed
+# .msix with its VCLibs dependency as an artifact. Run it from the Actions tab or by pushing.
+
+name: Xbox UWP build
+
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore:
+      - "documents/**"
+      - "**/*.md"
+
+concurrency:
+  group: xbox-uwp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  uwp:
+    runs-on: windows-2025
+    timeout-minutes: 300
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        submodules: recursive
+
+    - name: Visual Studio environment (x64)
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+
+    - name: Check the UWP tools
+      shell: pwsh
+      run: |
+        "VCToolsInstallDir: $env:VCToolsInstallDir"
+        if (-not (Test-Path "$env:VCToolsInstallDir\lib\x64\store")) {
+          throw "The store C++ runtime (lib\x64\store) is missing: this runner's Visual Studio has no UWP C++ tools"
+        }
+        clang-cl --version
+        cmake --version
+        ninja --version
+
+    - name: Configure
+      shell: cmd
+      run: >
+        cmake -S . -B build-uwp -G Ninja -DCMAKE_BUILD_TYPE=Release
+        -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DSHADPS4_BUILD_UWP=ON
+        "-DCMAKE_C_FLAGS=/DWIN32 /D_WINDOWS -Wno-error=incompatible-pointer-types"
+
+    - name: Build the embedded fonts one at a time
+      shell: cmd
+      run: >
+        ninja -j 1 -C build-uwp
+        src/imgui/renderer/CMakeFiles/ImGui_Resources.dir/generated_fonts/imgui_fonts/notosanscjk_regular.ttc.g.cpp.obj
+        CMakeFiles/shadps4.dir/src/imgui/renderer/font_data.cpp.obj
+
+    - name: Build
+      shell: cmd
+      run: ninja -j 4 -C build-uwp
+
+    - name: Package
+      shell: pwsh
+      run: .\tools\uwp-package.ps1
+
+    - name: Upload the Xbox package
+      uses: actions/upload-artifact@v7
+      with:
+        name: shadps4-xbox-uwp-${{ github.sha }}
+        path: xbox-package/
+        if-no-files-found: error
+
+    - name: Upload the build log on failure
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: shadps4-xbox-uwp-log-${{ github.sha }}
+        path: build-uwp/.ninja_log
+        if-no-files-found: ignore
