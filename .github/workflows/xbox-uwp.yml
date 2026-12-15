@@ -31,6 +31,17 @@ jobs:
       with:
         arch: x64
 
+    # The runner's Visual Studio STL (14.52) needs Clang 22; the runner's own LLVM is older. The
+    # same LLVM the port was built with (XBOX_PORT.md) goes first on PATH.
+    - name: LLVM 22.1.8
+      shell: pwsh
+      run: |
+        $name = 'clang+llvm-22.1.8-x86_64-pc-windows-msvc'
+        $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/$name.tar.xz"
+        Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\llvm.tar.xz"
+        tar -xf "$env:RUNNER_TEMP\llvm.tar.xz" -C "$env:RUNNER_TEMP"
+        "$env:RUNNER_TEMP\$name\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
     - name: Check the UWP tools
       shell: pwsh
       run: |
@@ -42,15 +53,12 @@ jobs:
         cmake --version
         ninja --version
 
-    # The runner's newest Visual Studio STL asks for a newer clang-cl than the runner's LLVM; its
-    # documented switch accepts the older one.
     - name: Configure
       shell: cmd
       run: >
         cmake -S . -B build-uwp -G Ninja -DCMAKE_BUILD_TYPE=Release
         -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DSHADPS4_BUILD_UWP=ON
-        "-DCMAKE_C_FLAGS=/DWIN32 /D_WINDOWS -Wno-error=incompatible-pointer-types /D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
-        "-DCMAKE_CXX_FLAGS=/DWIN32 /D_WINDOWS /GR /EHsc /D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"
+        "-DCMAKE_C_FLAGS=/DWIN32 /D_WINDOWS -Wno-error=incompatible-pointer-types"
 
     - name: Build the embedded fonts one at a time
       shell: cmd
