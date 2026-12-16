@@ -107,6 +107,10 @@ std::optional<fs::path> FindGame() {
 void RunEmulator() {
     try {
         Uwp::AppLog("Emulator thread started");
+        // The USB drive is looked for here, off the UI thread; from now on the logs go there too.
+        Uwp::AppLog(Uwp::UsbLogFolder().empty()
+                        ? std::string{"No USB drive to write logs to"}
+                        : "Logs also in " + ToUtf8(Uwp::UsbLogFolder()));
         IPC::Instance().Init();
         EmulatorState::SetInstance(std::make_shared<EmulatorState>());
 
@@ -167,11 +171,7 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
     void Load(const hstring&) {}
 
     void Run() {
-        Uwp::InstallCrashLogger();
         Uwp::AppLog("---- shadPS4 UWP app started ----");
-        Uwp::AppLog(Uwp::UsbDrive().empty()
-                        ? std::string{"No USB drive to write logs to"}
-                        : "Logs also in " + ToUtf8(Uwp::UsbLogFolder()));
 
         // The status screen (DirectX 12) shows how far the emulator got; without it the window
         // stays empty and everything else works as before.
@@ -179,6 +179,7 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
         Uwp::StatusScreen screen;
         const bool screen_ready = screen.Init(window);
 
+        Uwp::InstallCrashLogger();
         std::thread{RunEmulator}.detach();
 
         const auto dispatcher = window.Dispatcher();

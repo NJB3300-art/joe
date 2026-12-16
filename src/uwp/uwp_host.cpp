@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <cwchar>
 #include <filesystem>
@@ -64,9 +65,18 @@ const std::filesystem::path& UsbDrive() {
     return drive;
 }
 
+namespace {
+// Set once the emulator thread has looked for the USB drive; until then the app logs only to
+// LocalState, so nothing on the UI thread waits on a drive.
+std::atomic<bool> usb_known{false};
+} // namespace
+
 const std::filesystem::path& UsbLogFolder() {
-    static const std::filesystem::path folder =
-        UsbDrive().empty() ? std::filesystem::path{} : UsbDrive() / "shadPS4-logs";
+    static const std::filesystem::path folder = [] {
+        const auto& drive = UsbDrive();
+        usb_known.store(true, std::memory_order_release);
+        return drive.empty() ? std::filesystem::path{} : drive / "shadPS4-logs";
+    }();
     return folder;
 }
 
@@ -82,9 +92,11 @@ void AppLog(std::string_view line) {
         std::ofstream file{DataFolder() / "shadps4-uwp.txt", std::ios::app};
         file << stamp << "  " << line << '\n';
     }
-    if (const auto& usb = UsbLogFolder(); !usb.empty()) {
-        std::ofstream file{usb / "shadps4-uwp.txt", std::ios::app};
-        file << stamp << "  " << line << '\n';
+    if (usb_known.load(std::memory_order_acquire)) {
+        if (const auto& usb = UsbLogFolder(); !usb.empty()) {
+            std::ofstream file{usb / "shadps4-uwp.txt", std::ios::app};
+            file << stamp << "  " << line << '\n';
+        }
     }
 }
 
