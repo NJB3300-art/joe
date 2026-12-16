@@ -37,10 +37,12 @@ jobs:
     # LLVM is older.
     - name: LLVM 22.1.8
       shell: pwsh
+      timeout-minutes: 20
       run: |
         $name = 'clang+llvm-22.1.8-x86_64-pc-windows-msvc'
         $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/$name.tar.xz"
-        Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\llvm.tar.xz"
+        curl.exe -fsSL --retry 3 -o "$env:RUNNER_TEMP\llvm.tar.xz" $url
+        if ($LASTEXITCODE -ne 0) { throw "LLVM download failed ($LASTEXITCODE)" }
         tar -xf "$env:RUNNER_TEMP\llvm.tar.xz" -C "$env:RUNNER_TEMP"
         "$env:RUNNER_TEMP\$name\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
