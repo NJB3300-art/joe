@@ -17,6 +17,16 @@ const std::filesystem::path& DataFolder();
 /// LocalState\user\log\shad_log.txt).
 void AppLog(std::string_view line);
 
+/// The first USB drive the app can write to (E:\ to Z:\), or empty. Looked up once.
+const std::filesystem::path& UsbDrive();
+
+/// The USB drive's shadPS4-logs folder, where the app's and the emulator's logs are also written
+/// (Device Portal is not needed to read them); empty without a USB drive.
+const std::filesystem::path& UsbLogFolder();
+
+/// Writes an unhandled crash (exception code and address) to the app log before the app ends.
+void InstallCrashLogger();
+
 /// Blocks the emulator's main thread until the app is closing.
 void WaitForExitRequest();
 

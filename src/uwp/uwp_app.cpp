@@ -6,7 +6,9 @@
 // stays empty; the game runs, plays its sound and logs to LocalState\user\log\shad_log.txt.
 //
 // The game: the first line of LocalState\game.txt (an eboot.bin or a game folder, e.g. on the
-// USB drive), else the first folder with an eboot.bin under LocalState\Games.
+// USB drive), else the first folder with an eboot.bin under LocalState\Games, else the first
+// one in the USB drive's Games folder or at its top. With a USB drive, the logs are also in its
+// shadPS4-logs folder.
 
 #include <chrono>
 #include <exception>
@@ -86,6 +88,18 @@ std::optional<fs::path> FindGame() {
             return eboot;
         }
     }
+
+    // Without Device Portal: the first game folder (with eboot.bin) in the USB drive's Games
+    // folder, or at its top.
+    if (const fs::path& usb = Uwp::UsbDrive(); !usb.empty()) {
+        for (const fs::path& folder : {usb / "Games", usb}) {
+            for (const auto& entry : fs::directory_iterator(folder, ec)) {
+                if (entry.is_directory(ec) && fs::is_regular_file(entry.path() / "eboot.bin", ec)) {
+                    return entry.path() / "eboot.bin";
+                }
+            }
+        }
+    }
     return std::nullopt;
 }
 
@@ -98,6 +112,10 @@ void RunEmulator() {
 
         Common::FS::SetUwpDataRoot(Uwp::DataFolder());
         Common::FS::InitializeUserPaths(Common::FS::PathInitState::Portable);
+        if (const auto& usb_logs = Uwp::UsbLogFolder(); !usb_logs.empty()) {
+            // The emulator's log (shad_log.txt) on the USB drive, next to the app's.
+            Common::FS::SetUserPath(Common::FS::PathType::LogDir, usb_logs);
+        }
         const auto user_dir = Common::FS::GetUserPath(Common::FS::PathType::UserDir);
         Config::load(user_dir / "config.toml");
         Uwp::AppLog("User folder: " + ToUtf8(user_dir));
@@ -107,7 +125,8 @@ void RunEmulator() {
             Uwp::AppLog("No game. Put a game folder (with eboot.bin) in " +
                         ToUtf8(Uwp::DataFolder() / "Games") +
                         ", or its path on the first line of " +
-                        ToUtf8(Uwp::DataFolder() / "game.txt"));
+                        ToUtf8(Uwp::DataFolder() / "game.txt") +
+                        ", or in the USB drive's Games folder or at its top");
             Uwp::SetStatus(Uwp::AppStatus::NoGame);
             return;
         }
@@ -148,7 +167,11 @@ struct App : implements<App, IFrameworkViewSource, IFrameworkView> {
     void Load(const hstring&) {}
 
     void Run() {
+        Uwp::InstallCrashLogger();
         Uwp::AppLog("---- shadPS4 UWP app started ----");
+        Uwp::AppLog(Uwp::UsbDrive().empty()
+                        ? std::string{"No USB drive to write logs to"}
+                        : "Logs also in " + ToUtf8(Uwp::UsbLogFolder()));
 
         // The status screen (DirectX 12) shows how far the emulator got; without it the window
         // stays empty and everything else works as before.

@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <array>
+#include <cstdint>
+#include <cwchar>
+#include <filesystem>
+#include <string>
 #include <chrono>
 #include <condition_variable>
 #include <ctime>
@@ -16,6 +20,8 @@
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Gaming.Input.h>
 #include <winrt/Windows.Storage.h>
+
+#include <fmt/format.h>
 
 #include "common/singleton.h"
 #include "core/libraries/pad/pad.h"
@@ -34,16 +40,84 @@ const std::filesystem::path& DataFolder() {
     return folder;
 }
 
+const std::filesystem::path& UsbDrive() {
+    static const std::filesystem::path drive = [] {
+        const std::wstring data_root = DataFolder().root_name().wstring();
+        for (wchar_t letter = L'E'; letter <= L'Z'; ++letter) {
+            const std::wstring root_name{letter, L':'};
+            if (_wcsicmp(root_name.c_str(), data_root.c_str()) == 0) {
+                continue;
+            }
+            const std::filesystem::path root{root_name + L"\\"};
+            std::error_code ec;
+            if (!std::filesystem::is_directory(root, ec)) {
+                continue;
+            }
+            std::filesystem::create_directories(root / "shadPS4-logs", ec);
+            std::ofstream probe{root / "shadPS4-logs" / "shadps4-uwp.txt", std::ios::app};
+            if (probe) {
+                return root;
+            }
+        }
+        return std::filesystem::path{};
+    }();
+    return drive;
+}
+
+const std::filesystem::path& UsbLogFolder() {
+    static const std::filesystem::path folder =
+        UsbDrive().empty() ? std::filesystem::path{} : UsbDrive() / "shadPS4-logs";
+    return folder;
+}
+
 void AppLog(std::string_view line) {
     static std::mutex mutex;
     std::scoped_lock lk{mutex};
-    std::ofstream file{DataFolder() / "shadps4-uwp.txt", std::ios::app};
     const std::time_t now = std::time(nullptr);
     char stamp[32]{};
     std::tm local{};
     localtime_s(&local, &now);
     std::strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", &local);
-    file << stamp << "  " << line << '\n';
+    {
+        std::ofstream file{DataFolder() / "shadps4-uwp.txt", std::ios::app};
+        file << stamp << "  " << line << '\n';
+    }
+    if (const auto& usb = UsbLogFolder(); !usb.empty()) {
+        std::ofstream file{usb / "shadps4-uwp.txt", std::ios::app};
+        file << stamp << "  " << line << '\n';
+    }
+}
+
+namespace {
+
+LPTOP_LEVEL_EXCEPTION_FILTER previous_filter = nullptr;
+
+LONG WINAPI LogCrash(EXCEPTION_POINTERS* info) {
+    const auto* record = info->ExceptionRecord;
+    const auto address = reinterpret_cast<std::uintptr_t>(record->ExceptionAddress);
+    const auto base = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    std::string where = fmt::format("{:#x}", address);
+    if (address >= base && address - base < 0x10000000) {
+        where += fmt::format(" (shadps4.exe+{:#x})", address - base);
+    }
+    std::string detail;
+    if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record->NumberParameters >= 2) {
+        detail = fmt::format(", {} {:#x}",
+                             record->ExceptionInformation[0] == 0   ? "reading"
+                             : record->ExceptionInformation[0] == 1 ? "writing"
+                                                                    : "executing",
+                             record->ExceptionInformation[1]);
+    }
+    AppLog(fmt::format("CRASH: exception {:#010x} at {}{} on thread {}",
+                       static_cast<std::uint32_t>(record->ExceptionCode), where, detail,
+                       GetCurrentThreadId()));
+    return previous_filter ? previous_filter(info) : EXCEPTION_CONTINUE_SEARCH;
+}
+
+} // namespace
+
+void InstallCrashLogger() {
+    previous_filter = SetUnhandledExceptionFilter(LogCrash);
 }
 
 namespace {
