@@ -43,7 +43,9 @@ jobs:
         $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/$name.tar.xz"
         curl.exe -fsSL --retry 3 -o "$env:RUNNER_TEMP\llvm.tar.xz" $url
         if ($LASTEXITCODE -ne 0) { throw "LLVM download failed ($LASTEXITCODE)" }
-        tar -xf "$env:RUNNER_TEMP\llvm.tar.xz" -C "$env:RUNNER_TEMP"
+        # Windows' own tar: Git's GNU tar, earlier on PATH, reads "D:\..." as a remote host and waits.
+        & "$env:SystemRoot\System32\tar.exe" -xf "$env:RUNNER_TEMP\llvm.tar.xz" -C "$env:RUNNER_TEMP"
+        if ($LASTEXITCODE -ne 0) { throw "LLVM unpack failed ($LASTEXITCODE)" }
         "$env:RUNNER_TEMP\$name\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
     - name: Check the UWP tools
