@@ -15,6 +15,22 @@ param(
 $ErrorActionPreference = 'Stop'
 $llvm = 'D:\LLVM\clang+llvm-22.1.8-x86_64-pc-windows-msvc\bin'
 $sdk = 'D:\Windows Kits\10\Lib\10.0.22621.0\um\x64\WindowsApp.lib'
+# Elsewhere (a GitHub runner, another PC): llvm-nm and llvm-readobj from PATH, and the newest
+# installed SDK's WindowsApp.lib. UWP_LLVM_BIN / UWP_WINDOWSAPP_LIB override.
+if ($env:UWP_LLVM_BIN) { $llvm = $env:UWP_LLVM_BIN }
+elseif (-not (Test-Path "$llvm\llvm-nm.exe")) {
+    $nm = Get-Command llvm-nm.exe -ErrorAction SilentlyContinue
+    if (-not $nm) { throw 'llvm-nm.exe not found: install LLVM or set UWP_LLVM_BIN' }
+    $llvm = Split-Path $nm.Source -Parent
+}
+if ($env:UWP_WINDOWSAPP_LIB) { $sdk = $env:UWP_WINDOWSAPP_LIB }
+elseif (-not (Test-Path $sdk)) {
+    $found = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Lib\*\um\x64\WindowsApp.lib" -ErrorAction SilentlyContinue |
+        Sort-Object FullName | Select-Object -Last 1
+    if (-not $found) { throw 'WindowsApp.lib not found: install the Windows SDK or set UWP_WINDOWSAPP_LIB' }
+    $sdk = $found.FullName
+}
+"Import check: $llvm, $sdk"
 
 $available = [System.Collections.Generic.HashSet[string]]::new()
 foreach ($line in (& "$llvm\llvm-nm.exe" $sdk 2>$null)) {
