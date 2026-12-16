@@ -33,21 +33,6 @@ jobs:
       with:
         arch: x64
 
-    # The same LLVM the port was built with (XBOX_PORT.md) goes first on PATH; the runner's own
-    # LLVM is older.
-    - name: LLVM 22.1.8
-      shell: pwsh
-      timeout-minutes: 20
-      run: |
-        $name = 'clang+llvm-22.1.8-x86_64-pc-windows-msvc'
-        $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/$name.tar.xz"
-        curl.exe -fsSL --retry 3 -o "$env:RUNNER_TEMP\llvm.tar.xz" $url
-        if ($LASTEXITCODE -ne 0) { throw "LLVM download failed ($LASTEXITCODE)" }
-        # Windows' own tar: Git's GNU tar, earlier on PATH, reads "D:\..." as a remote host and waits.
-        & "$env:SystemRoot\System32\tar.exe" -xf "$env:RUNNER_TEMP\llvm.tar.xz" -C "$env:RUNNER_TEMP"
-        if ($LASTEXITCODE -ne 0) { throw "LLVM unpack failed ($LASTEXITCODE)" }
-        "$env:RUNNER_TEMP\$name\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-
     - name: Check the UWP tools
       shell: pwsh
       run: |
@@ -55,6 +40,7 @@ jobs:
         if (-not (Test-Path "$env:VCToolsInstallDir\lib\x64\store")) {
           throw "The store C++ runtime (lib\x64\store) is missing: this runner's Visual Studio has no UWP C++ tools"
         }
+        # Visual Studio 2022's STL (14.4x) takes the runner's own clang-cl (Clang 19 or newer).
         clang-cl --version
         cmake --version
         ninja --version
